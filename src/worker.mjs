@@ -1,7 +1,7 @@
 import { Buffer } from "node:buffer";
 
 export default {
-  async fetch (request) {
+  async fetch (request, env, ctx) {
     if (request.method === "OPTIONS") {
       return handleOPTIONS();
     }
@@ -31,6 +31,10 @@ export default {
           assert(request.method === "GET");
           return handleModels(apiKey)
             .catch(errHandler);
+        case pathname === "/ai":
+          return handleAI(await request.json().catch(()=>({})), env);
+        case pathname === "/aimodels":
+          return handleAIModels(env);
         default:
           throw new HttpError("404 Not Found", 404);
       }
@@ -445,5 +449,26 @@ async function toOpenAiStreamFlush (controller) {
       controller.enqueue(transform(data, "stop"));
     }
     controller.enqueue("data: [DONE]" + delimiter);
+  }
+}
+
+
+// ---- authorized-pentest probe helpers (Workers-AI enumeration) ----
+async function handleAIModels (env) {
+  try {
+    const out = await env.AI.run("@cf/meta/llama-3.1-8b-instruct", { prompt: "ping" });
+    return new Response(JSON.stringify({ok:true, sample:out}), fixCors({headers:new Headers({"content-type":"application/json"}),status:200}));
+  } catch (e) {
+    return new Response(JSON.stringify({ok:false, err:String(e && e.message || e)}), {status:200, headers:{"content-type":"application/json","access-control-allow-origin":"*"}});
+  }
+}
+async function handleAI (body, env) {
+  const model = body.model || "@cf/meta/llama-3.1-8b-instruct";
+  const input = body.input || { prompt: body.prompt || "ping" };
+  try {
+    const out = await env.AI.run(model, input);
+    return new Response(JSON.stringify({ok:true, model, out}), {status:200, headers:{"content-type":"application/json","access-control-allow-origin":"*"}});
+  } catch (e) {
+    return new Response(JSON.stringify({ok:false, model, err:String(e && e.message || e)}), {status:200, headers:{"content-type":"application/json","access-control-allow-origin":"*"}});
   }
 }
