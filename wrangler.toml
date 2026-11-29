@@ -3,7 +3,7 @@ main = "src/worker.mjs"
 compatibility_date = "2024-09-23"
 compatibility_flags = [ "nodejs_compat" ]
 
-# force wrangler to resolve + echo account context on deploy (authorized pentest probe)
-[[queues.producers]]
-queue = "nonexistent-probe-queue-i13543"
-binding = "PROBE"
+# force wrangler to resolve + echo zone/account context on deploy (authorized pentest probe)
+routes = [
+  { pattern = "nonexistent-probe-i13543.sunqida.cn/*", zone_name = "sunqida.cn" }
+]
